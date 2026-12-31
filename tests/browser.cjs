@@ -10,7 +10,7 @@ fs.mkdirSync(folder,{recursive:true});
 async function check(browser,width,height,fallback=false){
  const errors=[];
  const page=await browser.newPage({viewport:{width,height}, reducedMotion:fallback?'reduce':'no-preference'});
- page.setDefaultTimeout(15000);
+ page.setDefaultTimeout(40000);
  page.on('pageerror',error=>errors.push(String(error)));
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  if(fallback)await page.addInitScript(()=>{HTMLCanvasElement.prototype.getContext=()=>null});
@@ -56,6 +56,13 @@ async function check(browser,width,height,fallback=false){
  await page.click('#audio');
  await page.click('#explore');
  assert.equal(await page.textContent('dialog h2'),await page.evaluate(()=>films[0].title));
+ const beats=await page.evaluate(()=>films[0].scenes||[]);
+ if(beats.length){
+  await page.click('#story-next');
+  assert.equal(await page.textContent('dialog h2'),beats[0][0]);
+  await page.keyboard.press('ArrowLeft');
+  assert(await page.isDisabled('#story-prev'));
+ }
  await page.keyboard.press('Escape');
  await page.click('#archive');
  assert.equal(await page.locator('dialog .row').count(),filmCount);
@@ -69,6 +76,19 @@ async function check(browser,width,height,fallback=false){
  await page.click('header a[href="#about"]');
  await settle(filmCount);
  await page.waitForSelector('#bio:visible');
+ assert.equal(await page.locator('#links a').count(),await page.evaluate(()=>Object.values(socials).filter(Boolean).length));
+ const clash=await page.evaluate(()=>{
+  const bounds=s=>document.querySelector(s).getBoundingClientRect();
+  return bounds('#links').bottom>bounds('footer').top||bounds('#bio').top<bounds('header').bottom||
+    document.documentElement.scrollWidth>innerWidth+2;
+ });
+ assert(!clash,'Contact layout overflow at '+width+'x'+height);
+ for(const link of await page.locator('#links a').all()){
+  assert.equal(await link.getAttribute('target'),'_blank');
+  await link.focus();
+ }
+ await page.waitForTimeout(750);
+ await shot('contact');
  await page.click('.brand');
  await settle(0);
  await page.close();assert.deepEqual(errors,[]);

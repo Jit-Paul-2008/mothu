@@ -5,14 +5,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mothu. — Independent 3D documentaries</title>
 <meta name="description" content="Explore Mary, Queen of Scots, Costa Concordia and Apollo 1 in a collection of short 3D documentaries by Mothu.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mothu.">
+<meta property="og:title" content="Mothu. — History in three dimensions">
+<meta property="og:description" content="Explore Jit Paul’s short 3D documentaries through a crown, an ocean liner and an Apollo spacecraft.">
+<meta property="og:image" content="https://jit-paul-2008.github.io/mothu/cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A jeweled crown above a lake at sunset. Mothu. History in three dimensions.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#100e0b">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/dm-serif-display-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=4">
-<script defer src="content.js"></script>
-<script defer src="objects.js?v=4"></script>
-<script defer src="site.js?v=4"></script>
+<link rel="stylesheet" href="style.css?v=5">
+<script defer src="content.js?v=5"></script>
+<script defer src="objects.js?v=5"></script>
+<script defer src="site.js?v=5"></script>
 </head>
 <body>
 <div class="world">
@@ -26,7 +35,7 @@
  <span class="tag">Independent<br>3D documentaries</span>
  <nav aria-label="Main">
   <button id="archive" aria-haspopup="dialog"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h5v5H1zm9 0h5v5h-5zM1 10h5v5H1zm9 0h5v5h-5z"/></svg>Film index</button>
-  <a href="#about">About</a>
+  <a href="#about" class="contact">About &amp; contact <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
  </nav>
 </header>
 <main aria-label="Documentary chapters"></main>
@@ -44,8 +53,8 @@
  <div id="bio" hidden>
   <div class="meta">Behind Mothu.</div>
   <h2>History in<br><i>three dimensions.</i></h2>
-  <p>I make short documentaries in Blender. I rebuild the places, machines and objects at the heart of each story to show how a single decision can change everything.</p>
-  <div id="links"></div>
+  <p>I’m Jit Paul. I rebuild pieces of history in Blender and turn them into short documentaries for Mothu.</p>
+  <nav id="links" aria-label="Social profiles and business contact"></nav>
  </div>
 </div>
 <footer>
@@ -55,7 +64,7 @@
   <nav class="timeline" aria-label="Chapters"></nav>
   <a id="next" aria-label="Next chapter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20m-8-8 8 8-8 8"/></svg></a>
  </div>
- <button id="audio" aria-pressed="false"><span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span>Sound off</span></button>
+ <button id="audio" aria-label="Scene sound" aria-pressed="false"><span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span>Sound off</span></button>
 </footer>
 <dialog aria-labelledby="dialog-title">
  <button id="close" aria-label="Close">×</button>

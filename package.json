@@ -1,6 +1,7 @@
 {
   "name":"mothu-gallery",
   "version":"1.0.0",
+  "type":"module",
   "private":true,
   "scripts":{
     "build":"esbuild src/objects.js --bundle --minify --outfile=objects.js",

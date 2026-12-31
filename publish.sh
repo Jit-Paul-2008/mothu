@@ -50,7 +50,7 @@ gh api -X POST "$pages/builds" >/dev/null || echo "Build request failed. Checkin
 revision=$(git rev-parse HEAD)
 verify_site() {
   local file expected served
-  for file in index.html site.js objects.js style.css content.js stills/0-1680.webp stills/0-780.webp; do
+  for file in index.html site.js objects.js style.css content.js cover.jpg stills/0-1680.webp stills/0-780.webp; do
     expected=$(git show "HEAD:$file" | sha256sum)
     served=$(curl -fsSL --max-time 12 "${url%/}/$file?v=$revision" 2>/dev/null | sha256sum) || return 1
     [[ "$expected" == "$served" ]] || return 1

@@ -10,11 +10,11 @@ const markup=read('index.html');
 for(const [,file] of markup.matchAll(/(?:src|href)="([^"?#]+)/g))assert(fs.existsSync(file),file);
 for(const [,file] of read('style.css').matchAll(/url\(([^)]+)/g))assert(fs.existsSync(file),file);
 
-function test(webgl){
- const nodes={},events={},calls=[];
+function test(webgl,reduced=!webgl){
+ const nodes={},events={},calls=[],uniforms={};
  const gl=new Proxy({
   getShaderParameter:()=>true,getProgramParameter:()=>true,getUniformLocation:(p,k)=>k,
-  uniform4fv:(k,v)=>assert(v.every(Number.isFinite),k),
+  uniform4fv:(k,v)=>{assert(v.every(Number.isFinite),k);uniforms[k]=v},
   bufferData:(_,v)=>assert(v.length&&v.every(Number.isFinite)),
   drawArrays:(type,i,n)=>{assert(Number.isInteger(n)&&n>0);calls.push(n)}
  },{get:(obj,k)=>obj[k]||(()=>({}))});
@@ -37,12 +37,28 @@ function test(webgl){
  q("#labels").children[0].children=Array.from({length:6},()=>new Element());
  let next,time=0;
  const sb={window:{},console,document:{body,querySelector:q,createElement:()=>new Element()},
-  requestAnimationFrame:f=>{next=f},performance:{now:()=>0},location:{},matchMedia:()=>({matches:!webgl}),
+  requestAnimationFrame:f=>{next=f},performance:{now:()=>time},location:{},matchMedia:()=>({matches:reduced}),
   scrollY:0,innerWidth:1300,innerHeight:800,devicePixelRatio:1,addEventListener:(k,f)=>events[k]=f,ResizeObserver:class {observe(){}}
  };
  vm.createContext(sb);
  for(const file of ['content.js','objects.js','site.js'])vm.runInContext(read(file),sb,{filename:file});
  const films=vm.runInContext('films',sb);
+ const socials=vm.runInContext('socials',sb);
+ const links=q('#links').children;
+ const publicLinks=Object.entries(socials).filter(([,href])=>href);
+ assert.equal(links.length,publicLinks.length);
+ for(const [i,[name,href]] of publicLinks.entries()){
+  const link=links[i],destination=new URL(href);
+  assert.equal(destination.protocol,'https:');
+  assert.equal(link.href,href);
+  assert.equal(link.rel,'noopener noreferrer');
+  assert(link.innerHTML.includes(name));
+  if(name==='WhatsApp'){
+   assert.equal(destination.hostname,'wa.me');
+   assert(/^\/(?:[1-9]\d{7,14}|message\/[a-zA-Z0-9_-]+)\/?$/.test(destination.pathname));
+   assert(!link.innerHTML.includes(destination.pathname.slice(1)));
+  }
+ }
  assert(films.length>0);
  const advance=()=>{for(let i=0;i<60;i++)next(time+=24)};
  for(let i=0;i<films.length;i++){
@@ -63,17 +79,40 @@ function test(webgl){
   if(!webgl)for(const src of [q('#still').src,q('source').srcset])if(!src.startsWith('https:'))assert(fs.existsSync(src));
   q('#explore').onclick();assert(q('dialog').open);
   assert(q('article').innerHTML.includes('dialog-title'));
-  q('dialog').close();
+  assert(q('#story-copy').innerHTML.includes(f.title));
+  if(f.video||socials.YouTube)assert(q('article').innerHTML.includes(f.video||socials.YouTube));
+  if(f.scenes?.length){
+   const key=key=>events.keydown({key,preventDefault(){}});
+   key('ArrowRight');advance();
+   assert(q('#story-copy').innerHTML.includes(f.scenes[0][0]));
+   key('ArrowLeft');advance();
+   assert(q('#story-prev').disabled);
+   for(const [title] of f.scenes){
+    q('#story-next').onclick();advance();
+    assert(q('#story-copy').innerHTML.includes(title));
+    assert(q('dialog').open);
+   }
+  }
+  q('#story-next').onclick();advance();
+  assert(!q('dialog').open);
  }
  events.keydown({key:'ArrowRight',preventDefault(){}});assert.equal(sb.location.hash,'#about');
  sb.scrollY=800*films.length;advance();
  assert.equal(q('#bio').hidden,false);
+ for(const [i,link] of links.entries()){
+  const platform=publicLinks[i][0];
+  const glyph=['YouTube','Instagram','LinkedIn','WhatsApp'].indexOf(platform)+1;
+  for(const [event,expected] of [['onpointerenter',glyph],['onpointerleave',0],['onfocus',glyph],['onblur',0]]){
+   link[event]();advance();
+   if(webgl){assert.equal(uniforms.cue[1],expected);assert.equal(uniforms.cue[2],1)}
+  }
+ }
  if(webgl){
   assert(calls.length>0);events.webglcontextlost({preventDefault(){}});
   assert(!body.classes.has('live'));assert(fs.existsSync(q('#still').src));
  }
  q('#archive').onclick();
  assert.equal(q('article').innerHTML.match(/class="row"/g).length,films.length);
- console.log(webgl?'Scene and buffer checks passed':'Still and reduced-motion checks passed');
+ console.log('Scenes, stories and contact links passed', {webgl,reduced});
 }
-test(true);test(false);
+test(true);test(true,true);test(false);test(false,false);

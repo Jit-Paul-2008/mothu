@@ -11,7 +11,7 @@ function compile(gl,code){
   const reason=gl.getAttachedShaders(p).map(s=>gl.getShaderInfoLog(s)).join(' ');
   throw new Error(reason+gl.getProgramInfoLog(p));
  }
- return {p,uniforms:['screen','stage','pose','move'].map(k=>[k,gl.getUniformLocation(p,k)])};
+ return {p,uniforms:['screen','stage','pose','move','cue'].map(k=>[k,gl.getUniformLocation(p,k)])};
 }
 
 window.createGallery=canvas=>{
@@ -37,26 +37,43 @@ window.createGallery=canvas=>{
     offset+=size*4;
    });
   }
+  const {blend,points,id}=batch,hasGeometry=!!batch.data;
   const draw=values=>{
-   if(batch.blend&&values.stage[2]<.38)return;
+   if(blend&&values.stage[2]<.33)return;
+   if(id.startsWith('embers')&&values.stage[2]<.03&&values.cue[3]<.03&&values.move[3]<.01)return;
    gl.useProgram(p);gl.bindVertexArray(vao);
-   if(batch.data)gl.enable(gl.DEPTH_TEST);else gl.disable(gl.DEPTH_TEST);
-   if(batch.points||batch.blend){
-    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,batch.points?gl.ONE:gl.ONE_MINUS_SRC_ALPHA);
+   if(hasGeometry&&!points)gl.enable(gl.DEPTH_TEST);else gl.disable(gl.DEPTH_TEST);
+   if(points||blend){
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,points?gl.ONE:gl.ONE_MINUS_SRC_ALPHA);
    }else gl.disable(gl.BLEND);
    for(const [name,loc] of uniforms)if(loc!==null)gl.uniform4fv(loc,values[name]);
-   gl.drawArrays(batch.points?gl.POINTS:gl.TRIANGLES,0,count);
+   gl.drawArrays(points?gl.POINTS:gl.TRIANGLES,0,count);
   };
   draws.set(batch.id,draw);
   return draw;
  }
+ function prepareScene(kind){
+  if(!scenes.has(kind))scenes.set(kind,batches(kind).map(prepare));
+ }
+ // Use spare time between frames for the next model's mesh and buffers.
+ // A first visit still works in browsers without requestIdleCallback.
+ const queued=new Set();
+ function warmup(kind){
+  if(!window.requestIdleCallback||scenes.has(kind)||queued.has(kind))return;
+  queued.add(kind);
+  window.requestIdleCallback(()=>{
+   queued.delete(kind);
+   if(document.hidden||gl.isContextLost())return;
+   try{prepareScene(kind)}catch{ /* Retry on demand with normal fallback handling. */ }
+  });
+ }
  // Limit fill cost on phones and reduce resolution if the GPU falls behind.
- let ratio=1,slow=0,lastTime=0;
+ let ratio=1,slow=0,lastTime=0,active=-1;
  function frame(kind,t,...params){
   const dt=t-lastTime;lastTime=t;
-  if(dt>0&&dt<.55){
-   slow=Math.max(0,slow+(dt>.043?1:-1));
-   if(slow>14&&ratio>.55){ratio*=.82;slow=0}
+  if(dt>0&&dt<2){
+   slow=Math.max(0,slow+(dt>.115?5:dt>.043?1:-1));
+   if(slow>14&&ratio>.55){ratio=Math.max(.55,ratio*.8);slow=0}
   }
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h)return;
@@ -65,7 +82,8 @@ window.createGallery=canvas=>{
   if(canvas.width!==width||canvas.height!==height){
    canvas.width=width;canvas.height=height;gl.viewport(0,0,width,height);
   }
-  if(!scenes.has(kind))scenes.set(kind,batches(kind).map(prepare));
+  prepareScene(kind);
+  if(active!==kind){active=kind;warmup((kind+1)%4)}
   const uniforms=state(width,height,kind,t,...params);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   for(const draw of scenes.get(kind))draw(uniforms);

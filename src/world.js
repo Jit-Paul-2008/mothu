@@ -1,5 +1,33 @@
 import {model} from './models.js';
-import {sky,land,object,particles,signature,shutter} from './shaders.js';
+import visibility from './light.js';
+import {sky,land,object,particles,signature,shutter,embers} from './shaders.js';
+
+// Area-weighted samples keep the silhouette legible as the solid dissolves.
+// Sample once per exhibit. Scrubbing backwards reuses exactly the same points.
+function surface(mesh){
+ const total=23500;
+ const xyz=new Float32Array(total*3);
+ let seed=1729;
+ const rand=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
+ const areas=new Float32Array(mesh.length/39);
+ let area=0;
+ for(let i=0;i<mesh.length;i+=39){
+  const x=mesh[i+13]-mesh[i],y=mesh[i+14]-mesh[i+1],z=mesh[i+15]-mesh[i+2];
+  const a=mesh[i+26]-mesh[i],b=mesh[i+27]-mesh[i+1],c=mesh[i+28]-mesh[i+2];
+  area+=Math.hypot(y*c-z*b,z*a-x*c,x*b-y*a);
+  areas[i/39]=area;
+ }
+ for(let i=0,f=0;i<total;i++){
+  const target=area*(i+rand())/total;
+  while(f<areas.length-1&&areas[f]<target)f++;
+  const s=Math.sqrt(rand()),t=rand();
+  for(let j=0;j<3;j++){
+   const k=f*39+j;
+   xyz[3*i+j]=(1-s)*mesh[k]+s*(1-t)*mesh[k+13]+s*t*mesh[k+26];
+  }
+ }
+ return xyz;
+}
 
 function landscape(){
  const res=218,depth=62;
@@ -34,20 +62,23 @@ function landscape(){
 }
 export const kinds=['crown','helm','capsule'];
 export function batches(kind){
+ let mesh;
+ const solid=()=>mesh??=model(kinds[kind],visibility[kinds[kind]]);
  return [
   {id:'sky',code:sky,count:3},
   ...(kind>=2?[]:[{id:'land',code:land,data:landscape,layout:[3,3]}]),
-  kind===3?{id:'monogram',code:signature,count:12000,points:true}:{id:'exhibit'+kind,code:object,data:()=>model(kinds[kind]),layout:[3,3,4,3]},
+  kind===3?{id:'monogram',code:signature,count:15000,points:true}:{id:'exhibit'+kind,code:object,data:solid,layout:[3,3,4,3]},
   {id:'dust',code:particles,count:2650,points:true},
-  {id:'shutter',code:shutter,count:3,blend:true}
+  {id:'shutter',code:shutter,count:3,blend:true},
+  ...(kind===3?[]:[{id:'embers'+kind,code:embers,points:true,data:()=>surface(solid()),layout:[3]}])
  ];
 }
-export function state(width,height,kind,t,travel=0,split=0,x=0,y=0,turn=0,pitch=0){
+export function state(width,height,kind,t,travel=0,split=0,x=0,y=0,turn=0,pitch=0,from=0,to=0,morph=1,focus=0,lamp=0,entry=0){
  const aspect=width/height,portrait=aspect<1.04;
  const scale=portrait?Math.min(.716,aspect*1.29):Math.min(1.071,aspect*.652);
  const sign=Math.sign(travel),k=Math.min(1,Math.abs(travel)*2),dive=k*k*(3-2*k);
  const nod=Math.sin(t*.67)*.032;
- const centerX=portrait?.5:.691,centerY=portrait?.64:.506;
+ const centerX=portrait?.5:.696,centerY=portrait?(kind===3?.744:.64):.524;
  const bob=Math.sin(t*.82)*.009;
  const angles=[
   [.195+nod,.16+Math.sin(t*.29)*.19,.105+nod],
@@ -55,11 +86,14 @@ export function state(width,height,kind,t,travel=0,split=0,x=0,y=0,turn=0,pitch=
   [.32+nod,-.34+.4*Math.sin(t*.35),.466+nod],
   [0,0,0]
  ][kind];
+ const close=Math.min(1,focus),arc=Math.max(0,focus-1);
+ const push=kind===1?1.14:kind===2?.87:.82;
  return {
   screen:[width,height,t,kind],
-  stage:[centerX+x*.026,centerY+y*.018+bob,dive,split],
-  pose:[angles[0]+pitch+y*.24,angles[1]+turn+x*.42+travel*1.85,angles[2]-travel*.47,scale*(1-.215*split)],
-  move:[x,y,sign,0]
+  stage:[centerX+x*.02+(portrait?0:.072*close),centerY+y*.014+bob+close*(portrait?.045:.018),dive,split],
+  pose:[angles[0]+pitch+y*.2+arc*.22,angles[1]+turn+x*.4+travel*1.7+close*.6-arc*1.13,angles[2]-travel*.37-arc*.19,scale*(1-.215*split)*(1+push*close-.4*arc)],
+  move:[x,y,sign,lamp],
+  cue:[from,to,morph,entry]
  };
 }
 // A point and its assembly vector in model space. Project them using the
