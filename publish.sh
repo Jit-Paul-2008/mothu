@@ -32,7 +32,7 @@ url=$(gh api "$pages" --jq .html_url)
 echo "Checking $url"
 gh api -X POST "$pages/builds" >/dev/null || echo "Build request failed. Checking for an existing deployment."
 for attempt in {1..30}; do
-  if html=$(curl -fsSL --max-time 10 "$url" 2>/dev/null) && [[ "$html" == *'Mothu.'* && "$html" == *'site.js'* ]]; then
+  if html=$(curl -fsSL --max-time 10 "$url" 2>/dev/null) && [[ "$html" == *'Mothu.'* && "$html" == *'objects.js'* ]]; then
     echo "Verified Mothu. homepage at $url"
     exit 0
   fi
