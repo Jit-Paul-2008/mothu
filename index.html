@@ -1,33 +1,66 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mothu. — Independent 3D documentaries</title>
-<meta name="description" content="Discover history through short cinematic 3D documentaries by Mothu.">
-<link rel="preload" as="image" href="valley.webp">
-<link rel="stylesheet" href="style.css?v=3">
+<meta name="description" content="Explore Mary, Queen of Scots, Costa Concordia and Apollo 1 in a collection of short 3D documentaries by Mothu.">
+<meta name="theme-color" content="#100e0b">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/dm-serif-display-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=4">
+<script defer src="content.js"></script>
+<script defer src="objects.js?v=4"></script>
+<script defer src="site.js?v=4"></script>
 </head>
 <body>
 <div class="world">
-<div class="valley"></div><img id="still" alt=""><div class="shade"></div>
-<h1>Mothu<span>.</span></h1>
-<canvas aria-hidden="true"></canvas>
-<div class="hint">Drag to rotate</div>
+ <picture><source media="(max-aspect-ratio:1039/1000)" srcset="stills/0-780.webp"><img id="still" src="stills/0-1680.webp" alt=""></picture>
+ <canvas aria-hidden="true"></canvas>
+ <div class="shade"></div>
+ <div class="date" aria-hidden="true"></div>
 </div>
 <header>
-<a class="mark" href="#film-1" aria-label="Mothu home"><svg viewBox="0 0 54 34" width="46" fill="currentColor" aria-hidden="true"><path d="M0 32 12 2h8l5 13-4 10-5-12-7 19zm20 0L32 2h8l12 30h-9l-7-19-7 19z"/></svg></a>
-<nav><button id="archive">Film index</button><a href="#about">About</a></nav>
-<button id="audio" aria-pressed="false"><i>▏▎▏</i> Sound off</button>
+ <a href="#film-1" class="brand" aria-label="Mothu home">Mothu<span>.</span></a>
+ <span class="tag">Independent<br>3D documentaries</span>
+ <nav aria-label="Main">
+  <button id="archive" aria-haspopup="dialog"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h5v5H1zm9 0h5v5h-5zM1 10h5v5H1zm9 0h5v5h-5z"/></svg>Film index</button>
+  <a href="#about">About</a>
+ </nav>
 </header>
-<main></main>
-<div class="hud">
-<div class="rail"></div>
-<div class="caption"><small></small><button id="explore"><strong></strong><span>↗</span></button></div>
-<a class="scroll"><b>↓</b> Scroll to explore</a>
-<div class="controls"><a id="prev" aria-label="Previous film">←</a><a id="next" aria-label="Next film">→</a></div>
+<main aria-label="Documentary chapters"></main>
+<div id="overlay">
+ <div class="copy">
+  <div class="meta"><span id="year"></span><b></b><span id="place"></span></div>
+  <h1 aria-live="polite"></h1>
+  <button id="explore" class="cta" aria-haspopup="dialog">Explore film <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></svg></button>
+ </div>
+ <div id="labels" aria-hidden="true"></div>
+ <div id="inspection">
+  <button id="parts" aria-pressed="false"><span aria-hidden="true">+</span><em>Disassemble</em></button>
+  <small>Drag to rotate</small>
+ </div>
+ <div id="bio" hidden>
+  <div class="meta">Behind Mothu.</div>
+  <h2>History in<br><i>three dimensions.</i></h2>
+  <p>I make short documentaries in Blender. I rebuild the places, machines and objects at the heart of each story to show how a single decision can change everything.</p>
+  <div id="links"></div>
+ </div>
 </div>
-<footer id="about"><small>Behind Mothu.</small><h2>History in<br>three dimensions.</h2>
-<p>I make short documentaries in Blender. I reconstruct places, objects and moments to show how a single decision can change everything.</p><div id="links"></div><a href="#film-1">Back to top ↑</a></footer>
-<dialog aria-label="Documentary archive"><button id="close" aria-label="Close">×</button><article></article></dialog>
-<script src="content.js"></script><script defer src="objects.js?v=3"></script><script defer src="site.js?v=3"></script>
-</body></html>
+<footer>
+ <a id="scroll" href="#film-2"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v19M5 15l7 7 7-7"/></svg><span>Scroll to explore</span></a>
+ <div id="transport">
+  <a id="prev" aria-label="Previous chapter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12H2m8-8-8 8 8 8"/></svg></a>
+  <nav class="timeline" aria-label="Chapters"></nav>
+  <a id="next" aria-label="Next chapter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20m-8-8 8 8-8 8"/></svg></a>
+ </div>
+ <button id="audio" aria-pressed="false"><span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span>Sound off</span></button>
+</footer>
+<dialog aria-labelledby="dialog-title">
+ <button id="close" aria-label="Close">×</button>
+ <article></article>
+</dialog>
+<noscript><p>Enable JavaScript to browse Mothu’s documentary archive.</p></noscript>
+</body>
+</html>

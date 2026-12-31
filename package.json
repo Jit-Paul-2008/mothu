@@ -1,0 +1,10 @@
+{
+  "name":"mothu-gallery",
+  "version":"1.0.0",
+  "private":true,
+  "scripts":{
+    "build":"esbuild src/objects.js --bundle --minify --outfile=objects.js",
+    "test":"node tests/browser.cjs"
+  },
+  "devDependencies":{"esbuild":"0.28.1","three":"0.187.0","playwright":"1.65.2"}
+}
