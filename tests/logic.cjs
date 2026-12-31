@@ -10,6 +10,26 @@ const markup=read('index.html');
 for(const [,file] of markup.matchAll(/(?:src|href)="([^"?#]+)/g))assert(fs.existsSync(file),file);
 for(const [,file] of read('style.css').matchAll(/url\(([^)]+)/g))assert(fs.existsSync(file),file);
 
+// Chromium rejects crossorigin font preloads when the document is opened from disk.
+const preloads=markup.match(/<script>([\s\S]*?)<\/script>/)[1];
+assert(!/<link\b[^>]*as="font"/i.test(markup));
+for(const protocol of ['file:','http:','https:']){
+ const links=[];
+ const document={createElement:tag=>({tag}),head:{append:link=>links.push(link)}};
+ vm.runInNewContext(preloads,{location:{protocol},document});
+ assert.equal(links.length,protocol==='file:'?0:2);
+ for(const [i,link] of links.entries()){
+  const file='fonts/dm-serif-display-latin-400-'+['normal','italic'][i]+'.woff2';
+  assert.equal(link.href,file);
+  assert.equal(link.crossOrigin,'anonymous');
+  assert.equal(link.as,'font');
+  assert.equal(link.rel,'preload');
+  assert(read('style.css').includes('url('+file+')'));
+  assert.equal(fs.readFileSync(file).toString('ascii',0,4),'wOF2');
+ }
+}
+console.log('Local and hosted font loading rules passed');
+
 function test(webgl,reduced=!webgl){
  const nodes={},events={},calls=[],uniforms={};
  const gl=new Proxy({

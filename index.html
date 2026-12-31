@@ -16,8 +16,20 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#100e0b">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/dm-serif-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/dm-serif-display-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// A local preview loads the same faces through CSS. CORS preloads need a web origin.
+if (location.protocol === 'https:' || location.protocol === 'http:') {
+  for (const style of ['normal', 'italic']) {
+    const preload = document.createElement('link');
+    preload.rel = 'preload';
+    preload.as = 'font';
+    preload.type = 'font/woff2';
+    preload.crossOrigin = 'anonymous';
+    preload.href = 'fonts/dm-serif-display-latin-400-' + style + '.woff2';
+    document.head.append(preload);
+  }
+}
+</script>
 <link rel="stylesheet" href="style.css?v=5">
 <script defer src="content.js?v=5"></script>
 <script defer src="objects.js?v=5"></script>

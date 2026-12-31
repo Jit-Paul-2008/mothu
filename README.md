@@ -28,7 +28,7 @@ From a checked-out repository with GitHub CLI signed in, run `bash publish.sh`. 
 
 - `node tests/logic.cjs` exercises the scripts with a simulated page. It checks the scene buffers, navigation, story controls, social links and motion settings with and without WebGL.
 - `npm install` and `npx playwright install chromium` install development tools on a fresh checkout. The site does not need these tools to run.
-- `npm test` checks desktop, mobile and reduced-motion views in Chromium and saves screenshots in `.previews/`. Publishing runs these checks automatically when Playwright is present. Failed assertions stop publication. An unavailable Chromium executable or blocked launch is reported and skipped.
+- `npm test` checks a local preview with reduced motion, then phone and desktop views using a simulated HTTPS address under `/mothu/`. Playwright serves these requests from disk and checks both title fonts. Screenshots and `browser.log` are in `.previews/`. Publishing runs these checks automatically when Playwright is present. Failed assertions stop publication. An unavailable Chromium executable or blocked launch is reported and skipped.
 - After changing model topology, run `blender -b -noaudio --factory-startup --python-exit-code 1 -P tools/bake.py` to recalculate the vertex lighting in `src/light.js`. Blender's ray casts are an offline step. The bake depends on the installed version of Three.js.
 - `npm run build` rebuilds `objects.js` after any changes to `src/`. See `THREE-LICENSE.txt` and the licenses in `fonts/`. The fallback images in `stills/` are separate offline renders of the shaders.
 
