@@ -31,8 +31,17 @@ fi
 url=$(gh api "$pages" --jq .html_url)
 echo "Checking $url"
 gh api -X POST "$pages/builds" >/dev/null || echo "Build request failed. Checking for an existing deployment."
+revision=$(git rev-parse HEAD)
+verify_site() {
+  local file expected served
+  for file in index.html site.js objects.js style.css content.js valley.webp; do
+    expected=$(git show "HEAD:$file" | sha256sum)
+    served=$(curl -fsSL --max-time 12 "${url%/}/$file?v=$revision" 2>/dev/null | sha256sum) || return 1
+    [[ "$expected" == "$served" ]] || return 1
+  done
+}
 for attempt in {1..30}; do
-  if html=$(curl -fsSL --max-time 10 "$url" 2>/dev/null) && [[ "$html" == *'Mothu.'* && "$html" == *'objects.js'* ]]; then
+  if verify_site; then
     echo "Verified Mothu. homepage at $url"
     exit 0
   fi

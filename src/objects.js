@@ -57,35 +57,112 @@ function artifact(kind){
  }
  const pivot=new T.Group();pivot.add(group);return pivot;
 }
-let renderer;
-window.inspectObject=(canvas,kind)=>{
- if(!kind)return;
- try{renderer??=new T.WebGLRenderer({alpha:true,antialias:true})}catch{return}
- canvas.replaceWith(renderer.domElement);canvas=renderer.domElement;
- canvas.className='model';canvas.setAttribute('aria-label','Drag to rotate the 3D model');
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,1,.1,50);
- camera.position.z=5.1;
- const obj=artifact(kind);scene.add(obj,new T.HemisphereLight(0xffedce,0x61516d,1.45));
- for(const [x,y,z,c] of [[4,5,2,0xffe1b6],[-3,1,2,0xb2daff],[0,4,-4,0xff983e]]){
-  const light=new T.DirectionalLight(c,3);light.position.set(x,y,z);scene.add(light)
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+
+// Static parts share a material and draw call. The complete exhibit rotates as one.
+function assemble(kind){
+ const source=artifact(kind),batches=new Map(),result=new T.Group();
+ source.updateMatrixWorld();
+ source.traverse(m=>{
+  if(!m.isMesh)return;
+  const id=m.material.color.getHex();
+  if(!batches.has(id))batches.set(id,[]);
+  const geometry=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();
+  batches.get(id).push(geometry.applyMatrix4(m.matrixWorld));
+  m.geometry.dispose();m.material.dispose();
+ });
+ for(const [color,parts] of batches){
+  const geo=mergeGeometries(parts);
+  const velvet=color===0x740f1b;
+  const material=new T.MeshStandardMaterial({color,roughness:velvet?.88:.26,metalness:velvet?.04:.78,envMapIntensity:1.45});
+  result.add(new T.Mesh(geo,material));
+  parts.forEach(p=>p.dispose());
  }
- let drag=false,id,last=performance.now();
- obj.rotation.x=.26;
- canvas.onpointerdown=e=>{drag=true;canvas.setPointerCapture(e.pointerId)};
- canvas.onlostpointercapture=()=>drag=false;
- canvas.onpointermove=e=>{if(drag){obj.rotation.y+=e.movementX*.014;obj.rotation.x=T.MathUtils.clamp(obj.rotation.x+e.movementY*.012,-1.4,1.4)}};
- function draw(t){
-  const w=canvas.clientWidth,h=canvas.clientHeight;
-  if(w&&h){
-   renderer.setSize(w*1.5,h*1.5,false);camera.aspect=w/h;camera.position.z=5.25/Math.min(1,camera.aspect);camera.updateProjectionMatrix();
-   if(!drag&&!matchMedia('(prefers-reduced-motion: reduce)').matches)obj.rotation.y+=(t-last)*.00023;
-   renderer.render(scene,camera);
+ return result;
+}
+function gallery(canvas){
+ const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'});
+ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.08,38);
+ const env=new RoomEnvironment(),pm=new T.PMREMGenerator(renderer);
+ scene.environment=pm.fromScene(env,.035).texture;pm.dispose();env.dispose();
+ const key=new T.DirectionalLight(0xffe1b9,3.6),rim=new T.DirectionalLight(0xffb961,5);
+ key.position.set(-4,6,4);rim.position.set(3,2,-3);
+ scene.add(key,rim,new T.HemisphereLight(0xfff6df,0x5f5360,1.1));
+ const models=new Map(),clock=new T.Group();scene.add(clock);
+ const ink=new T.LineBasicMaterial({color:0xffe0ae,transparent:true,opacity:.68});
+ const ticks=[];
+ for(let i=0;i<180;i++){
+  const a=tau*i/180;
+  for(const r of [1.82,i%15===0?1.99:i%5===0?1.91:1.855])ticks.push(new T.Vector3(Math.cos(a)*r,Math.sin(a)*r,0));
+ }
+ clock.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(ticks),ink));
+ for(const r of [1.76,2.05]){
+  const points=new T.EllipseCurve(0,0,r,r).getPoints(240);
+  clock.add(new T.LineLoop(new T.BufferGeometry().setFromPoints(points),ink));
+ }
+ // Seed each particle once so scrolling back retraces the same path.
+ let seed=831;
+ const random=()=>((seed=seed*16807%2147483647)/2147483647);
+ const count=innerWidth<740?1700:4300;
+ const stars=new T.BufferGeometry(),arr=new Float32Array(count*3);
+ for(let i=0;i<arr.length;i+=3){
+  const a=random()*tau,r=1.45+random()**2*6;
+  arr.set([r*Math.cos(a),r*Math.sin(a),random()*16-8],i);
+ }
+ stars.setAttribute('position',new T.BufferAttribute(arr,3));
+ const dust=new T.Points(stars,new T.ShaderMaterial({
+  transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  uniforms:{phase:{value:0},time:{value:0},tint:{value:new T.Color()}},
+  vertexShader:`uniform float time,phase; varying float light;
+  void main(){
+    vec3 p=position; p.z=mod(p.z+phase*16.+8.,16.)-8.;
+    float a=.06*time+.11*p.z+phase*2.6;
+    p.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xy;
+    p.xy+=.075*sin(p.yx*4.+time);
+    vec4 v=modelViewMatrix*vec4(p,1.);
+    light=(.6+.4*sin(time+position.z*15.))*smoothstep(-8.,-4.,p.z)*(1.-smoothstep(6.,8.,p.z));
+    gl_PointSize=clamp(13./max(.5,-v.z),1.,9.);
+    gl_Position=projectionMatrix*v;
+  }`,
+  fragmentShader:`uniform vec3 tint; varying float light;
+  void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(tint,light*(1.-smoothstep(.05,.5,d)));}`
+ }));dust.frustumCulled=false;scene.add(dust);
+ let w=0,h=0,rx=0,ry=0,turn=0,tilt=0,drag=null,kind='',obj;
+ canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};
+ canvas.onlostpointercapture=()=>drag=null;
+ canvas.onpointermove=e=>{
+  if(!drag)return;
+  turn+=(e.clientX-drag[0])*.011;tilt=T.MathUtils.clamp(tilt+(e.clientY-drag[1])*.008,-.8,.8);
+  drag=[e.clientX,e.clientY];
+ };
+ return (name,travel,time,x,y,still)=>{
+  if(canvas.clientWidth!==w||canvas.clientHeight!==h){
+   w=canvas.clientWidth;h=canvas.clientHeight;
+   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,Math.sqrt(2600000/(w*h))));
+   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
   }
-  last=t;id=requestAnimationFrame(draw);
- }
- draw(last);
- document.querySelector('dialog').addEventListener('close',()=>{
-  cancelAnimationFrame(id);obj.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});
-  canvas.onpointerdown=canvas.onpointermove=canvas.onlostpointercapture=null;
- },{once:true});
-};
+  if(name!==kind){
+   if(obj)scene.remove(obj);
+   kind=name;turn=tilt=0;
+   if(!models.has(name))models.set(name,assemble(name));
+   obj=models.get(name);scene.add(obj);
+   const c=name==='helm'?0x93dfff:name==='capsule'?0xff794c:0xffce83;
+   rim.color.setHex(c);dust.material.uniforms.tint.value.setHex(c);ink.color.setHex(c);
+  }
+  const p=still?0:travel,k=Math.abs(p)*2,t=still?0:time*.001;
+  rx+=(x-rx)*.055;ry+=(y-ry)*.055;
+  camera.position.set(rx*.85,ry*.45,7.65/Math.min(1,camera.aspect*1.55)-k*k*3.6);
+  camera.lookAt(0,.05,0);
+  const dive=k*k;
+  obj.position.set(-Math.sign(p)*dive*4.4,.085*Math.sin(t*1.05)-.12,dive*2);
+  obj.rotation.set(.18+tilt+ry*.28,turn+rx*.58+.32*Math.sin(t*.45)+p*3,.055*Math.sin(t*.52)+p*.7);
+  clock.position.z=-1.25+dive*4;
+  clock.rotation.set(.15+ry*.25,rx*.32+p*2,.035*t+p*2);
+  ink.opacity=.62*(1-k);
+  dust.material.uniforms.phase.value=p;dust.material.uniforms.time.value=t;
+  renderer.render(scene,camera);
+ };
+}
+window.createGallery=gallery;

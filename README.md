@@ -7,4 +7,4 @@ On GitHub upload your new landscape WebP image to the repository root. Edit cont
 ## Film details
 Use model values crown, helm or capsule in content.js. Omit model for a still image. The interactive objects are illustrative and the backgrounds are AI-generated concept art. The viewer falls back to the artwork without WebGL. The sound button enables synthesized ambience.
 
-The browser bundle objects.js is included. To change the viewer, install three and esbuild locally and run npx esbuild src/objects.js --bundle --minify --outfile=objects.js. No build is needed for monthly film edits.
+The browser bundle objects.js is included. To change the viewer, install three@0.187.0 and esbuild locally and run npx esbuild src/objects.js --bundle --minify --outfile=objects.js. No build is needed for monthly film edits.

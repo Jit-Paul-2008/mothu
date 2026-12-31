@@ -5,33 +5,25 @@ for(const [name,href] of Object.entries(socials)) if(url(href)){
  const a=document.createElement('a');a.href=href;a.textContent=name+' ↗';$('#links').append(a);
 }
 const safe=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
-films.forEach((f,i)=>{
- const title=safe(f.title).replace('Costa Concordia','Costa<br><em>Concordia</em>').replace('Apollo 1','Apollo <em>1</em>').replace('Mary, Queen of Scots','Mary,<br><em>Queen of Scots</em>');
- $('main').insertAdjacentHTML('beforeend',`<section data-kind="${f.model||''}" id="film-${i+1}"><div class="stage">
- <img class="scene" alt="" src="${safe(f.image)}"><div class="shade"></div><canvas></canvas>
- <div class="copy"><small>${safe(f.place)} &nbsp; / &nbsp; ${safe(f.year)}</small>
- <h1>${title}</h1><button class="action">Explore film <b>↗</b></button></div>
- <div class="bottom"><div class="counter"><span>${number(i+1)}</span><div class="track"><div style="width:${(i+1)/films.length*100}%"></div></div>${number(films.length)}</div>
- <a class="scroll" href="#${i+1===films.length?'about':'film-'+(i+2)}">↓ Scroll to explore</a>
- <div class="controls"><a aria-label="Previous film" href="#film-${i||films.length}">←</a>
- <a aria-label="Next film" href="#film-${(i+1)%films.length+1}">→</a></div></div></div></section>`);
- $('#film-'+(i+1)+' button').onclick=()=>{
- dialog.className='detail';
- const name={crown:'Royal crown',helm:"Ship’s wheel",capsule:'Command module'}[f.model];
- article.innerHTML=`<div class="exhibit"><img alt="" src="${safe(f.image)}"><div class="placeholder"></div><label>${name||''} · Drag to rotate</label></div><div class="notes"><small>${safe(f.status)}</small><h2>${safe(f.title)}</h2><p>${safe(f.story)}</p>${url(f.video)?'<a class="action" href="'+safe(f.video)+'">Watch film ↗</a>':''}</div>`;
- dialog.showModal();
- if(name)window.inspectObject?.($('.placeholder'),f.model);
- };
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+let active=-1, audio,soundtrack,px=0,py=0;
+const chapters=films.map((f,i)=>{
+ const section=document.createElement('section');
+ section.id='film-'+(i+1);section.setAttribute('aria-label',f.title);
+ $('main').append(section);
+ $('.rail').insertAdjacentHTML('beforeend',`<a href="#${section.id}" aria-label="${safe(f.title)}">${number(i+1)}</a>`);
+ return section;
 });
+$('#explore').onclick=()=>{
+ const f=films[active];
+ article.innerHTML=`<img class="poster" alt="" src="${safe(f.image)}"><div class="notes"><small>${safe(f.status)}</small><h2>${safe(f.title)}</h2><p>${safe(f.story)}</p>${url(f.video)?'<a href="'+safe(f.video)+'">Watch film ↗</a>':''}</div>`;
+ dialog.showModal();
+};
 $('#archive').onclick=()=>{
- dialog.className='';
- article.innerHTML='<small>Film index</small>'+films.map((f,i)=>`<a class="row" href="#film-${i+1}"><img alt="" src="${safe(f.image)}">${safe(f.title)} <span>↘</span></a>`).join('');
+ article.innerHTML='<div class="notes"><small>Film index</small>'+films.map((f,i)=>`<a class="row" href="#film-${i+1}"><img alt="" src="${safe(f.image)}">${safe(f.title)} <span>↘</span></a>`).join('')+'</div>';
  dialog.showModal();
 };
 dialog.onclick=e=>{if(e.target.closest('a,button')||e.target===dialog)dialog.close()};
-const scenes=[...document.querySelectorAll('section')].map(el=>({el,img:el.querySelector('img'),ctx:el.querySelector('canvas').getContext('2d')}));
-const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-let active=0,px=0,py=0,ax=0,ay=0;
 addEventListener('pointermove',e=>{
  if(e.pointerType==='mouse'){px=e.clientX/innerWidth-.5;py=e.clientY/innerHeight-.5}
 });
@@ -40,7 +32,6 @@ addEventListener('keydown',e=>{
  const step={ArrowLeft:-1,ArrowRight:1}[e.key];
  if(step)location.hash='film-'+((active+step+films.length)%films.length+1);
 });
-let audio,soundtrack;
 function ambience(){
  const bus=audio.createGain();bus.gain.value=.23;bus.connect(audio.destination);
  const buffer=audio.createBuffer(1,audio.sampleRate*8,audio.sampleRate);
@@ -78,34 +69,47 @@ $('#audio').onclick=async function(){
  this.innerHTML='<i>▏▎▏</i> Sound '+(on?'on':'off');
 };
 const clamp=v=>Math.min(1,Math.max(0,v));
-function draw(t){
- ax+=(px-ax)*.045;ay+=(py-ay)*.045;
- scenes.forEach(({el,img,ctx},i)=>{
-  const {top,bottom,height}=el.getBoundingClientRect();
-  if(bottom<=0||top>innerHeight)return;
-  if(top<innerHeight*.5&&bottom>innerHeight*.5)active=i;
-  if(reduce.matches){img.style.transform='';el.style.removeProperty('--fade');return}
-  const p=clamp(-top/Math.max(1,height-innerHeight));
-  const kind=el.dataset.kind;
-  const tilt=kind==='helm'?Math.sin(t/3200)*.55:0;
-  img.style.transform='translate('+(-ax*3)+'%,'+(-ay*3)+'%) scale('+(1.045+.135*p)+') rotate('+tilt+'deg)';
-  el.style.setProperty('--fade',clamp((bottom/innerHeight-.15)*1.35));
-  if(!ctx)return;
-  const c=ctx.canvas,w=c.clientWidth,h=c.clientHeight;
-  if(c.width!==w||c.height!==h){c.width=w;c.height=h}
-  ctx.clearRect(0,0,w,h);
-  const rain=kind==='helm',space=kind==='capsule';
-  for(let j=1;j<=105;j++){
-   const depth=(j%7+1)/8;
-   const x=(j*537.1+12*Math.sin(t/3000+j))%w-ax*48*depth;
-   const y=(j*89+t*depth*(rain?.55:space?.003:.017)+p*145)%h;
-   ctx.fillStyle='rgba('+(rain?'168,211,236':space?'255,255,255':'255,207,135')+','+(.24+.19*Math.sin(j+t/1200))+')';
-   if(rain){ctx.fillRect(x,y,.8,depth*17);continue}
-   ctx.beginPath();ctx.arc(x,h-y-ay*38*depth,.3+depth*1.25,0,7);ctx.fill();
-  }
- });
- soundtrack?.($('#about').getBoundingClientRect().top<innerHeight*.5?'quiet':films[active].model||'helm');
- if(!reduce.matches)requestAnimationFrame(draw);
+const canvas=$('canvas'),world=$('.world'),hud=$('.hud'),valley=$('.valley');
+let render,previous=-1,about=false;
+try{render=window.createGallery(canvas)}catch(error){console.warn('Using film stills',error)}
+function fallback(){
+ render=null;document.body.classList.remove('live');
 }
-draw(0);reduce.onchange=()=>draw(0);
-addEventListener('scroll',()=>{if(reduce.matches)draw(0)},{passive:true});
+canvas.addEventListener('webglcontextlost',fallback);
+function select(i){
+ active=i;
+ const f=films[i],n=films.length;
+ $('#still').src=f.image;
+ $('.caption small').textContent=f.place+'   /   '+f.year;
+ $('#explore strong').textContent=f.title;
+ $('#prev').href='#film-'+(i||n);
+ $('#next').href='#film-'+((i+1)%n+1);
+ $('.scroll').href=i===n-1?'#about':'#film-'+(i+2);
+ [...$('.rail').children].forEach((a,j)=>a.setAttribute('aria-current',String(i===j)));
+ document.body.dataset.kind=f.model||'still';
+}
+function frame(t){
+ const pos=scrollY/chapters[0].offsetHeight;
+ const i=Math.max(0,Math.min(films.length-1,Math.round(pos)));
+ if(i!==active)select(i);
+ const end=clamp(pos-films.length+1);
+ const travel=Math.max(-.5,Math.min(.5,pos-i));
+ const f=films[i],live=Boolean(render&&['helm','capsule','crown'].includes(f.model));
+ if(previous!==pos||about!==(end>.5)){
+  about=end>.5;hud.inert=about;
+  const fade=reduce.matches?1:1-clamp((Math.abs(travel)-.27)*5);
+  $('.caption').style.opacity=fade;
+  world.style.opacity=1-end;
+  hud.style.opacity=1-end;
+  valley.style.transform='scale('+(reduce.matches?1:1+.32*travel*travel)+')';
+  previous=pos;
+ }
+ soundtrack?.(about?'quiet':f.model||'helm');
+ document.body.classList.toggle('live',live);
+ if(live&&!dialog.open&&end<1){
+  try{render(f.model,travel,t,reduce.matches?0:px,reduce.matches?0:py,reduce.matches)}
+  catch(error){console.warn(error);fallback()}
+ }
+ requestAnimationFrame(frame);
+}
+frame(0);
